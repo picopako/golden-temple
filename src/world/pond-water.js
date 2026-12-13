@@ -320,7 +320,8 @@ export function buildWater(ctx, site, U) {
         float cosT; vec3 Tr;
         float Tf = pondFloorT(vWPos, cameraPosition, cosT, Tr);
         vec3 insc = pondInscatter(sunE, iblIrradiance);
-        reflectedLight.indirectSpecular = refl * F; w_F = F;
+        if (uReflOn > 0.5) reflectedLight.indirectSpecular = refl * F;
+        w_F = F;
         reflectedLight.indirectDiffuse = (1.0 - F) * insc * (1.0 - Tf);
         // pollen film: diffuse, sits on top
         vec3 scumCol = vec3(0.30, 0.27, 0.17);
@@ -398,6 +399,8 @@ export function buildWater(ctx, site, U) {
   let busy = false;
 
   mesh.onBeforeRender = (renderer, scene, camera) => {
+    // A nested mirror pass must not replace the current eye's framebuffer or viewport.
+    if (renderer.xr.isPresenting || ctx.headset) { RU.uReflOn.value = 0; return; }
     if (busy) return;
     camPos.setFromMatrixPosition(camera.matrixWorld);
     if (camPos.y <= waterY + 0.005) { RU.uReflOn.value = 0; return; }

@@ -397,6 +397,7 @@ async function runRender() {
 }
 
 function runDev() {
+  status('');
   const hud = document.getElementById('hud');
   const controls = new OrbitControls(camera, canvas);
   const c0 = Q.has('cam') ? explicitCamera() : evalShot(0, 0);
