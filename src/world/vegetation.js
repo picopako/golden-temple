@@ -1362,7 +1362,15 @@ export async function build(ctx) {
       specs.push({ id: 500 + i, type, x: i * 14, z: 0, h: +hh || 8, hero: true, detail: det ? +det : 1 });
     });
   }
-  for (const s of specs) buildTree(s);
+  for (const s of specs) {
+    if (ctx.headset) {
+      // Preserve foreground silhouettes and thin the distant tree line before generating meshes.
+      if (!s.hero && s.id % 4) continue;
+      Object.assign(s, { detail: .4, twigDens: 1, leafSize: .32, nodeSpacing: .14,
+        shellDensity: 1.3, tuftDensity: 22, tuftSize: .54, nBranches: 5 });
+    }
+    buildTree(s);
+  }
 
   // ------------------------------------------------------------ macro hero spray (shot 9 opening)
   const heroParts = [];
@@ -1370,7 +1378,7 @@ export async function build(ctx) {
     const S9 = SHOTS[9];
     const k0 = S9 && S9.keys && S9.keys[0];
     const off = typeof location !== 'undefined' && /veghero=0/.test(location.search);
-    if (k0 && heroTree && !soloM && !off) {
+    if (k0 && heroTree && !soloM && !off && !ctx.headset) {
       let anchorPd = 0;
       // the shoot starts on the momiji limb closest to its designed entry point (upper left, behind)
       const anchorFn = (want) => {

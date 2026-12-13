@@ -358,6 +358,7 @@ export async function build(ctx) {
     anchors,
     showcase,
     finalize: async (c) => {
+      if (c.headset) return; // Use the shared sky instead of rendering 12 extra views.
       try {
         // interior IBL: capture a local environment inside the hall twice (bounce)
         let env = null;

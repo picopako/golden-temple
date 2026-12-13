@@ -24,8 +24,9 @@ import { SHOTS, evalShot, SHOT_DUR, FILM_DURATION } from './shots.js';
 //   post overrides: exp, godrays, dof=1, fstop, focus, ao, bloom
 // ---------------------------------------------------------------------------
 const Q = new URLSearchParams(location.search);
-const W = +Q.get('w') || 1280;
-const H = +Q.get('h') || 720;
+const headset = /PicoBrowser|PICO|OculusBrowser|Quest/i.test(navigator.userAgent) && !Q.has('mode') && !Q.has('shot') && !Q.has('cam');
+const W = +Q.get('w') || (headset ? 800 : 1280);
+const H = +Q.get('h') || (headset ? 450 : 720);
 const MODE = Q.get('mode') || (Q.has('shot') || Q.has('cam') ? 'still' : 'dev');
 const QUALITY = Q.get('q') || (MODE === 'dev' ? 'preview' : 'final');
 const SPP = +Q.get('spp') || (MODE === 'render' ? 8 : MODE === 'still' ? 4 : 1);
@@ -47,7 +48,7 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setPixelRatio(1);
 renderer.setSize(W, H, false);
 renderer.toneMapping = THREE.NoToneMapping;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !headset;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = true;
 if (Q.has('nocheck')) renderer.debug.checkShaderErrors = false;
@@ -62,7 +63,7 @@ const sky = createSky();
 scene.add(sky);
 const sun = createSun(scene, { mapSize: Q.has('smap') ? +Q.get('smap') : (QUALITY === 'preview' ? 2048 : 8192) });
 
-const pipeline = new Pipeline(renderer, { width: W, height: H, msaa: 4, aoSamples: QUALITY === 'preview' ? 10 : 16, dofQuality: QUALITY === 'preview' ? 0 : 1 });
+const pipeline = new Pipeline(renderer, { width: W, height: H, msaa: headset ? 0 : 4, aoSamples: QUALITY === 'preview' ? 10 : 16, dofQuality: QUALITY === 'preview' ? 0 : 1 });
 pipeline.setSun(sun, sunDir, G.uSunColor.value);
 
 // ---------------------------------------------------------------------------
@@ -70,7 +71,7 @@ pipeline.setSun(sun, sunDir, G.uSunColor.value);
 // ---------------------------------------------------------------------------
 const updates = [];
 const ctx = {
-  THREE, renderer, scene, camera, L, G, ENV, sunDir, geom, rng, quality: QUALITY,
+  THREE, renderer, scene, camera, L, G, ENV, sunDir, geom, rng, headset, quality: QUALITY,
   M: materials(),
   mat: { patch, std, phys, glow, PROC, depthMaterialFor },
   onUpdate: (fn) => updates.push(fn),
@@ -295,7 +296,7 @@ async function main() {
     console.log('[info] parallel compile ms', Math.round(performance.now() - tp));
   }
   const tc0 = performance.now();
-  scene.environment = captureEnvironment(renderer, skyScene, new THREE.Vector3(0, 2, 0), { size: 256 });
+  scene.environment = captureEnvironment(renderer, skyScene, new THREE.Vector3(0, 2, 0), { size: headset ? 64 : 256 });
   console.log('[info] sky env capture ms', Math.round(performance.now() - tc0));
   scene.environmentIntensity = ENV.envIntensity;
   if (QUALITY !== 'preview' && !Q.has('noenvcap') && names.length > 3) {
@@ -415,6 +416,7 @@ function runDev() {
   });
   window.__READY = true;
   const vr = lookout(THREE, renderer, scene, camera, {
+    resolution: headset ? .52 : .72,
     title: '金池莲影|Golden temple', sides: 10, colors: ['#382614', '#edbc57', '#fff5c4'],
     icon: 'M0 27 Q-36 26 -40 -6 Q-13 -6 0 27 Q13 -6 40 -6 Q36 26 0 27 M0 23 Q-25 -3 0 -36 Q25 -3 0 23 M-27 34 H27',
   }, SHOTS.length, i => {
