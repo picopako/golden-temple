@@ -1,3 +1,4 @@
+import { lookout } from './pico.mjs';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ENV, G, sunDir } from './core/env.js';
@@ -413,7 +414,28 @@ function runDev() {
     }
   });
   window.__READY = true;
-  function loop() {
+  const vr = lookout(THREE, renderer, scene, camera, {
+    title: '金池莲影|Golden temple', sides: 10, colors: ['#382614', '#edbc57', '#fff5c4'],
+    icon: 'M0 27 Q-36 26 -40 -6 Q-13 -6 0 27 Q13 -6 40 -6 Q36 26 0 27 M0 23 Q-25 -3 0 -36 Q25 -3 0 23 M-27 34 H27',
+  }, SHOTS.length, i => {
+    playing = false;
+    shot = -1;
+    const c = evalShot(i, SHOT_DUR * .5);
+    applyCamera(camera, c);
+    controls.target.copy(c.look);
+    G.uShot.value = i;
+    scene.fog.density = postFor(c, Q).fog ?? 1;
+    setShadowExclusions(c.noShadow);
+    const shadow = c.shadow || {center: [c.look.x, c.look.y * .3, c.look.z], radius: 60};
+    fitSunShadow(sun, new THREE.Vector3(...shadow.center), shadow.radius, null);
+  }, 2);
+  function loop(time, frame) {
+    if (vr.active) {
+      if (!vr.begin(time, frame)) return;
+      setTime(time / 1000);
+      vr.draw();
+      return;
+    }
     const now = performance.now();
     const dt = Math.min((now - last) / 1000, 0.1); last = now;
     if (playing && shot >= 0) { tLocal += dt; if (tLocal > SHOT_DUR) { shot = (shot + 1) % SHOTS.length; tLocal = 0; } }
@@ -427,9 +449,8 @@ function runDev() {
       renderFrame({ getCam: () => c, T, tLocal: T, spp: 1 });
     }
     if (hud) hud.textContent = shot >= 0 ? `shot ${shot + 1}/10  ${SHOTS[shot].name}  t=${tLocal.toFixed(2)}` : 'free cam (keys 1-0 play shots, space pause, c copy cam)';
-    requestAnimationFrame(loop);
   }
-  loop();
+  renderer.setAnimationLoop(loop);
 }
 
 main().catch((e) => { console.error('[fatal]', e.stack || e); window.__ERROR = String(e); window.__READY = true; });
